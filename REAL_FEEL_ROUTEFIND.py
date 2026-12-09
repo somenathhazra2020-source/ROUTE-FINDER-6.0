@@ -1,5 +1,5 @@
 # ============================================================
-# SMART ROUTE FINDER 7.0 (DURGAPUR DIGITAL TWIN) | GRADIO APP
+# SMART ROUTE FINDER 7.0 (DURGAPUR DIGITAL TWIN) | STREAMLIT APP
 # Dijkstra + A* + Multi-Stop TSP + AI + IoT + Digital Twin
 # ============================================================
 
@@ -13,11 +13,11 @@ from datetime import datetime
 from itertools import permutations
 from zoneinfo import ZoneInfo
 
-import gradio as gr
 import networkx as nx
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
+import streamlit as st
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import mean_absolute_error, r2_score
 from sklearn.model_selection import train_test_split
@@ -27,6 +27,12 @@ random.seed(42)
 np.random.seed(42)
 
 IST = ZoneInfo("Asia/Kolkata")
+
+st.set_page_config(
+    page_title="Smart Route Finder 7.0",
+    page_icon="🧭",
+    layout="wide",
+)
 
 # ============================================================
 # 1. DURGAPUR & CORRIDOR HUBS + ROAD NETWORK
@@ -311,6 +317,7 @@ def haversine_km(lat1, lon1, lat2, lon2):
 
 
 def build_verified_roads(nodes_dict, raw_roads):
+    """Validate and auto-correct road distances against Haversine coordinate distances."""
     winding_defaults = {"highway": 1.15, "arterial": 1.25, "local": 1.35}
     verified = []
     audit_rows = []
@@ -349,7 +356,6 @@ def build_verified_roads(nodes_dict, raw_roads):
 
 ROADS, DISTANCE_AUDIT_DF = build_verified_roads(NODES, RAW_ROADS)
 ROAD_CHOICES = [f"{u} — {v}" for u, v, _, _ in ROADS]
-SORTED_LOCATIONS = sorted(NODES.keys())
 
 VEHICLES = {
     "Car": {"max_speed": 38, "fuel_l_per_km": 0.065, "kwh_per_km": 0.16},
@@ -363,6 +369,7 @@ def now_ist():
     return datetime.now(IST).strftime("%d-%m-%Y %I:%M:%S %p IST")
 
 
+@st.cache_resource
 def train_traffic_model():
     rng = random.Random(42)
     np_rng = np.random.default_rng(42)
@@ -426,24 +433,29 @@ def build_base_graph():
     return graph
 
 
-def create_initial_state():
-    return {
-        "graph": build_base_graph(),
-        "route_history": [],
-        "active_path": [],
-        "last_report": "Select parameters and click **Calculate Best Route** to begin.",
-        "last_comparison_df": pd.DataFrame(),
-        "last_updated": now_ist(),
-    }
+if "graph" not in st.session_state:
+    st.session_state.graph = build_base_graph()
+if "route_history" not in st.session_state:
+    st.session_state.route_history = []
+if "active_path" not in st.session_state:
+    st.session_state.active_path = []
+if "last_report" not in st.session_state:
+    st.session_state.last_report = ""
+if "last_comparison_df" not in st.session_state:
+    st.session_state.last_comparison_df = pd.DataFrame()
+if "last_metrics" not in st.session_state:
+    st.session_state.last_metrics = None
+if "last_updated" not in st.session_state:
+    st.session_state.last_updated = ""
 
 
 def update_network(
-    G,
     weather="Clear",
     incident_probability=5,
     hour_override="Live Clock",
     traffic_multiplier=1.0,
 ):
+    G = st.session_state.graph
     hour = (
         datetime.now(IST).hour
         if hour_override == "Live Clock"
@@ -473,7 +485,8 @@ def update_network(
         data["quality"] = round(random.uniform(0.65, 1.0), 2)
 
 
-def apply_manual_closures(G, closed_roads):
+def apply_manual_closures(closed_roads):
+    G = st.session_state.graph
     closed_set = set(closed_roads or [])
     for u, v, data in G.edges(data=True):
         data["manual_closure"] = (f"{u} — {v}" in closed_set) or (
@@ -481,7 +494,8 @@ def apply_manual_closures(G, closed_roads):
         )
 
 
-def sensor_dataframe(G):
+def sensor_dataframe():
+    G = st.session_state.graph
     rows = []
     for u, v, data in G.edges(data=True):
         status = (
@@ -546,8 +560,10 @@ def edge_cost(data, strategy, custom_weights, road_pref, drive_mode, low_quality
             cost *= 0.88
 
     if drive_mode == "Fuel Saver":
+        # Stop-and-go congestion hurts combustion fuel efficiency more
         cost *= 1.0 + congestion * 0.45
     elif drive_mode == "Eco / EV":
+        # Steady moderate speeds suit EV efficiency better than high-speed drag
         if speed > 42:
             cost *= 1.12
         cost *= 1.0 + congestion * 0.15
@@ -556,7 +572,6 @@ def edge_cost(data, strategy, custom_weights, road_pref, drive_mode, low_quality
 
 
 def active_graph(
-    G,
     strategy,
     block_incidents,
     low_quality,
@@ -566,14 +581,10 @@ def active_graph(
     max_congestion_pct=100,
     max_risk_pct=100,
 ):
+    G = st.session_state.graph
     H = nx.Graph()
     H.add_nodes_from(G.nodes(data=True))
-    weights = custom_weights or {
-        "time": 1.0,
-        "distance": 1.0,
-        "congestion": 1.3,
-        "risk": 1.1,
-    }
+    weights = custom_weights or {"time": 1.0, "distance": 1.0, "congestion": 1.3, "risk": 1.1}
 
     for u, v, data in G.edges(data=True):
         if data.get("manual_closure"):
@@ -593,7 +604,6 @@ def active_graph(
 
 
 def find_route(
-    G,
     source,
     destination,
     algorithm,
@@ -607,9 +617,9 @@ def find_route(
     max_congestion_pct=100,
     max_risk_pct=100,
 ):
+    G = st.session_state.graph
     if H is None:
         H = active_graph(
-            G,
             strategy,
             block_incidents,
             low_quality,
@@ -651,7 +661,6 @@ def find_route(
 
 
 def optimize_multi_stop(
-    G,
     stops,
     algorithm,
     strategy,
@@ -672,7 +681,6 @@ def optimize_multi_stop(
         raise ValueError("Select at least 2 distinct Durgapur locations.")
 
     H = active_graph(
-        G,
         strategy,
         block_incidents,
         low_quality,
@@ -696,7 +704,6 @@ def optimize_multi_stop(
         for a, b in zip(order[:-1], order[1:]):
             try:
                 seg_path, _ = find_route(
-                    G,
                     a,
                     b,
                     algorithm,
@@ -740,13 +747,9 @@ def route_metrics(path, H, vehicle, drive_mode="Standard"):
         risk += data["risk"]
         congestion += data["congestion"]
 
-        mode_mult = 1.0 + data["congestion"] * (
-            0.35 if drive_mode == "Fuel Saver" else 0.15
-        )
+        mode_mult = 1.0 + data["congestion"] * (0.35 if drive_mode == "Fuel Saver" else 0.15)
         fuel_used += d * veh_cfg["fuel_l_per_km"] * mode_mult
-        energy_used += d * veh_cfg["kwh_per_km"] * (
-            0.92 if drive_mode == "Eco / EV" else 1.0
-        )
+        energy_used += d * veh_cfg["kwh_per_km"] * (0.92 if drive_mode == "Eco / EV" else 1.0)
         count += 1
 
     return {
@@ -760,79 +763,13 @@ def route_metrics(path, H, vehicle, drive_mode="Standard"):
     }
 
 
-def draw_map(G, H, path, map_mode="Schematic Network"):
+def draw_schematic_map(H, path):
+    G = st.session_state.graph
     path = path or []
+    positions = nx.get_node_attributes(G, "pos")
     selected_edges = {frozenset((u, v)) for u, v in zip(path[:-1], path[1:])}
     fig = go.Figure()
 
-    if map_mode == "Geographic Map":
-        for u, v, data in H.edges(data=True):
-            lat1, lon1 = G.nodes[u]["lat"], G.nodes[u]["lon"]
-            lat2, lon2 = G.nodes[v]["lat"], G.nodes[v]["lon"]
-            selected = frozenset((u, v)) in selected_edges
-            color = (
-                "#00E676"
-                if selected
-                else (
-                    "#FF5252"
-                    if data["congestion"] > 0.7
-                    else ("#FFB300" if data["congestion"] > 0.4 else "#42A5F5")
-                )
-            )
-            fig.add_trace(
-                go.Scattermap(
-                    lat=[lat1, lat2],
-                    lon=[lon1, lon2],
-                    mode="lines",
-                    line=dict(color=color, width=5 if selected else 2),
-                    hoverinfo="text",
-                    text=(
-                        f"{u} — {v} [{data.get('road_type', 'arterial')}] "
-                        f"({data['distance']} km | {data['congestion']*100:.1f}%)"
-                    ),
-                    showlegend=False,
-                )
-            )
-
-        node_names = list(NODES.keys())
-        fig.add_trace(
-            go.Scattermap(
-                lat=[NODES[n]["lat"] for n in node_names],
-                lon=[NODES[n]["lon"] for n in node_names],
-                mode="markers+text",
-                text=node_names,
-                textposition="top center",
-                marker=dict(size=9, color="#FFFFFF"),
-                name="Durgapur Hubs",
-            )
-        )
-
-        if len(path) > 1:
-            fig.add_trace(
-                go.Scattermap(
-                    lat=[NODES[n]["lat"] for n in path],
-                    lon=[NODES[n]["lon"] for n in path],
-                    mode="lines+markers",
-                    line=dict(color="#00E676", width=6),
-                    marker=dict(size=11, color="#00E676"),
-                    name="Active Route",
-                )
-            )
-
-        fig.update_layout(
-            title="DURGAPUR GEOGRAPHIC DIGITAL TWIN",
-            map=dict(
-                style="open-street-map",
-                center=dict(lat=23.5320, lon=87.3450),
-                zoom=11.0,
-            ),
-            height=600,
-            margin=dict(l=10, r=10, t=50, b=10),
-            paper_bgcolor="#101827",
-        )
-        return fig
-
-    positions = nx.get_node_attributes(G, "pos")
     for u, v, data in H.edges(data=True):
         x1, y1 = positions[u]
         x2, y2 = positions[v]
@@ -900,42 +837,83 @@ def draw_map(G, H, path, map_mode="Schematic Network"):
     return fig
 
 
-def build_analytics_charts(G, route_history):
-    sensors_df = sensor_dataframe(G)
-    top_cong = sensors_df.sort_values("Congestion (%)", ascending=False).head(25)
-    top_veh = sensors_df.sort_values("Vehicle Count", ascending=False).head(25)
+def draw_geo_map(H, path):
+    G = st.session_state.graph
+    path = path or []
+    selected_edges = {frozenset((u, v)) for u, v in zip(path[:-1], path[1:])}
+    fig = go.Figure()
 
-    fig_cong = go.Figure(
-        go.Bar(
-            x=top_cong["Road"],
-            y=top_cong["Congestion (%)"],
-            marker_color="#42A5F5",
+    for u, v, data in H.edges(data=True):
+        lat1, lon1 = G.nodes[u]["lat"], G.nodes[u]["lon"]
+        lat2, lon2 = G.nodes[v]["lat"], G.nodes[v]["lon"]
+        selected = frozenset((u, v)) in selected_edges
+        color = (
+            "#00E676"
+            if selected
+            else (
+                "#FF5252"
+                if data["congestion"] > 0.7
+                else ("#FFB300" if data["congestion"] > 0.4 else "#42A5F5")
+            )
+        )
+        fig.add_trace(
+            go.Scattermap(
+                lat=[lat1, lat2],
+                lon=[lon1, lon2],
+                mode="lines",
+                line=dict(color=color, width=5 if selected else 2),
+                hoverinfo="text",
+                text=(
+                    f"{u} — {v} [{data.get('road_type', 'arterial')}] "
+                    f"({data['distance']} km | {data['congestion']*100:.1f}%)"
+                ),
+                showlegend=False,
+            )
+        )
+
+    node_names = list(NODES.keys())
+    fig.add_trace(
+        go.Scattermap(
+            lat=[NODES[n]["lat"] for n in node_names],
+            lon=[NODES[n]["lon"] for n in node_names],
+            mode="markers+text",
+            text=node_names,
+            textposition="top center",
+            marker=dict(size=9, color="#FFFFFF"),
+            name="Durgapur Hubs",
         )
     )
-    fig_cong.update_layout(
-        title="Top 25 Most Congested Roads", template="plotly_dark", height=360
-    )
 
-    fig_veh = go.Figure(
-        go.Bar(
-            x=top_veh["Road"],
-            y=top_veh["Vehicle Count"],
-            marker_color="#26A69A",
+    if len(path) > 1:
+        fig.add_trace(
+            go.Scattermap(
+                lat=[NODES[n]["lat"] for n in path],
+                lon=[NODES[n]["lon"] for n in path],
+                mode="lines+markers",
+                line=dict(color="#00E676", width=6),
+                marker=dict(size=11, color="#00E676"),
+                name="Active Route",
+            )
         )
+
+    fig.update_layout(
+        title="DURGAPUR GEOGRAPHIC DIGITAL TWIN",
+        map=dict(
+            style="open-street-map", center=dict(lat=23.5320, lon=87.3450), zoom=11.0
+        ),
+        height=600,
+        margin=dict(l=10, r=10, t=50, b=10),
+        paper_bgcolor="#101827",
     )
-    fig_veh.update_layout(
-        title="Top 25 IoT Vehicle Sensor Counts", template="plotly_dark", height=360
-    )
-
-    hist_df = pd.DataFrame(route_history) if route_history else pd.DataFrame()
-    return fig_cong, fig_veh, hist_df
+    return fig
 
 
-def build_zip_file(G, route_history):
+def build_zip_bytes():
+    G = st.session_state.graph
     folder = tempfile.mkdtemp()
     files = {
-        "IoT_Sensor_Report.csv": sensor_dataframe(G),
-        "Route_History.csv": pd.DataFrame(route_history),
+        "IoT_Sensor_Report.csv": sensor_dataframe(),
+        "Route_History.csv": pd.DataFrame(st.session_state.route_history),
         "Distance_Audit_Report.csv": DISTANCE_AUDIT_DF,
         "Road_Network_Report.csv": pd.DataFrame(
             [
@@ -963,39 +941,48 @@ def build_zip_file(G, route_history):
         for fname in files:
             archive.write(os.path.join(folder, fname), arcname=fname)
 
-    return zip_path
+    with open(zip_path, "rb") as f:
+        return f.read()
 
 
-def run_routing_action(
-    state,
-    source,
-    destination,
-    waypoints,
-    algorithm,
-    strategy,
-    w_time,
-    w_dist,
-    w_cong,
-    w_risk,
-    vehicle,
-    drive_mode,
-    road_pref,
-    max_congestion_pct,
-    max_risk_pct,
-    weather,
-    hour_override,
-    incident_prob,
-    traffic_mult,
-    block_incidents,
-    low_quality,
-    closed_roads,
-    map_mode,
-    refresh_only=False,
-):
-    if state is None:
-        state = create_initial_state()
+# ============================================================
+# UI HEADER & SIDEBAR CONTROLS
+# ============================================================
 
-    G = state["graph"]
+corrected_count = int((DISTANCE_AUDIT_DF["Status"] == "Corrected").sum())
+
+st.title("🧭 Smart Route Finder 7.0 — Durgapur Digital Twin")
+st.caption(
+    f"{len(NODES)} Hubs • {len(ROADS)} Road Links ({corrected_count} distances auto-corrected) • "
+    f"AI Test R²: {MODEL_R2:.3f} (MAE: {MODEL_MAE:.3f}) • IST: {now_ist()}"
+)
+
+sorted_locations = sorted(NODES.keys())
+hour_choices = ["Live Clock"] + [str(h) for h in range(24)]
+
+with st.sidebar:
+    st.header("1. Origin, Stops & Algorithm")
+    source = st.selectbox(
+        "Source", sorted_locations, index=sorted_locations.index("Benachity")
+    )
+    destination = st.selectbox(
+        "Destination", sorted_locations, index=sorted_locations.index("City Center")
+    )
+    waypoints = st.multiselect("Optional Intermediate Stops", sorted_locations, default=[])
+
+    algorithm = st.radio("Algorithm", ["Dijkstra", "A*"], index=1)
+    strategy = st.selectbox(
+        "Optimization Strategy",
+        ["Balanced", "Fastest", "Shortest", "Safest", "Custom Weights"],
+        index=0,
+    )
+
+    with st.expander("Custom Priority Weights", expanded=(strategy == "Custom Weights")):
+        w_time = st.slider("Time Weight", 0.0, 4.0, 1.0, 0.1)
+        w_dist = st.slider("Distance Weight", 0.0, 4.0, 1.0, 0.1)
+        w_cong = st.slider("Congestion Weight", 0.0, 4.0, 1.3, 0.1)
+        w_risk = st.slider("Safety Risk Weight", 0.0, 4.0, 1.1, 0.1)
+
     custom_weights = {
         "time": w_time,
         "distance": w_dist,
@@ -1003,59 +990,65 @@ def run_routing_action(
         "risk": w_risk,
     }
 
+    st.header("2. Vehicle, Road & Thresholds")
+    vehicle = st.selectbox("Vehicle Type", list(VEHICLES.keys()), index=0)
+    drive_mode = st.selectbox(
+        "Drive / Energy Mode", ["Standard", "Fuel Saver", "Eco / EV"], index=0
+    )
+    road_pref = st.selectbox(
+        "Road Class Preference",
+        ["Any Road", "Prefer Arterial/NH", "Prefer Local"],
+        index=0,
+    )
+    max_congestion_pct = st.slider("Max Allowed Congestion (%)", 20, 100, 100, 5)
+    max_risk_pct = st.slider("Max Allowed Risk (%)", 10, 100, 100, 5)
+
+    st.header("3. Environment & Closures")
+    weather = st.selectbox(
+        "Weather", ["Clear", "Cloudy", "Rain", "Heavy Rain"], index=0
+    )
+    hour_override = st.selectbox(
+        "Hour of Day (Peak: 8–10, 17–20)", hour_choices, index=0
+    )
+    incident_prob = st.slider("Incident Probability (%)", 0, 50, 5, 1)
+    traffic_mult = st.slider("Traffic Surge Multiplier", 0.5, 2.0, 1.0, 0.1)
+    block_incidents = st.checkbox("Block incident roads", value=False)
+    low_quality = st.checkbox("Low quality data mode", value=False)
+    closed_roads = st.multiselect("Manual Road Closures", ROAD_CHOICES, default=[])
+
+    calc_clicked = st.button(
+        "🚀 Calculate Best Route", type="primary", use_container_width=True
+    )
+    refresh_clicked = st.button("📡 Refresh IoT Sensors", use_container_width=True)
+
+if refresh_clicked:
     update_network(
-        G,
         weather=weather,
         incident_probability=incident_prob,
         hour_override=hour_override,
         traffic_multiplier=traffic_mult,
     )
-    apply_manual_closures(G, closed_roads)
-    state["last_updated"] = now_ist()
+    apply_manual_closures(closed_roads)
+    st.session_state.last_updated = now_ist()
+    st.success(f"IoT sensors refreshed at {st.session_state.last_updated}")
 
-    H = active_graph(
-        G,
-        strategy,
-        block_incidents,
-        low_quality,
-        custom_weights=custom_weights,
-        road_pref=road_pref,
-        drive_mode=drive_mode,
-        max_congestion_pct=max_congestion_pct,
-        max_risk_pct=max_risk_pct,
-    )
-
-    if refresh_only:
-        fig_map = draw_map(G, H, state["active_path"], map_mode=map_mode)
-        fig_cong, fig_veh, hist_df = build_analytics_charts(G, state["route_history"])
-        zip_path = build_zip_file(G, state["route_history"])
-        return (
-            state,
-            f"IoT sensors refreshed at {state['last_updated']}",
-            "—",
-            "—",
-            "—",
-            "—",
-            "—",
-            state["last_report"],
-            fig_map,
-            state["last_comparison_df"],
-            fig_cong,
-            fig_veh,
-            hist_df,
-            sensor_dataframe(G),
-            zip_path,
-        )
-
+if calc_clicked:
     try:
+        update_network(
+            weather=weather,
+            incident_probability=incident_prob,
+            hour_override=hour_override,
+            traffic_multiplier=traffic_mult,
+        )
+        apply_manual_closures(closed_roads)
+
         stops = (
             [source]
-            + [w for w in (waypoints or []) if w != destination]
+            + [w for w in waypoints if w != destination]
             + ([destination] if destination else [])
         )
         if len(stops) > 2:
             ordered_stops, path, H = optimize_multi_stop(
-                G,
                 stops,
                 algorithm,
                 strategy,
@@ -1071,14 +1064,12 @@ def run_routing_action(
             route_label = " ➔ ".join(ordered_stops)
         else:
             path, H = find_route(
-                G,
                 source,
                 destination,
                 algorithm,
                 strategy,
                 block_incidents,
                 low_quality,
-                H=H,
                 custom_weights=custom_weights,
                 road_pref=road_pref,
                 drive_mode=drive_mode,
@@ -1088,16 +1079,18 @@ def run_routing_action(
             route_label = f"{source} → {destination}"
 
         metrics = route_metrics(path, H, vehicle, drive_mode=drive_mode)
-        state["active_path"] = path
-        state["last_report"] = (
+        st.session_state.active_path = path
+        st.session_state.last_metrics = metrics
+        st.session_state.last_updated = now_ist()
+        st.session_state.last_report = (
             f"**Visited Sequence:** {route_label}\n\n"
             f"**Full Node Path:** {' → '.join(path)}\n\n"
             f"**Active Parameters:** Strategy=`{strategy}` | Mode=`{drive_mode}` | "
             f"RoadPref=`{road_pref}` | MaxCong=`{max_congestion_pct}%` | MaxRisk=`{max_risk_pct}%`"
         )
-        state["route_history"].append(
+        st.session_state.route_history.append(
             {
-                "Time": state["last_updated"],
+                "Time": st.session_state.last_updated,
                 "Route": route_label,
                 "Algorithm": algorithm,
                 "Strategy": strategy,
@@ -1116,7 +1109,6 @@ def run_routing_action(
         for method in ["Fastest", "Shortest", "Safest", "Balanced", "Custom Weights"]:
             try:
                 p, g_sub = find_route(
-                    G,
                     source,
                     destination,
                     "Dijkstra",
@@ -1144,288 +1136,108 @@ def run_routing_action(
                 )
             except ValueError:
                 continue
-        state["last_comparison_df"] = pd.DataFrame(comp_rows)
+        st.session_state.last_comparison_df = pd.DataFrame(comp_rows)
 
-        fig_map = draw_map(G, H, path, map_mode=map_mode)
-        fig_cong, fig_veh, hist_df = build_analytics_charts(G, state["route_history"])
-        zip_path = build_zip_file(G, state["route_history"])
-
-        return (
-            state,
-            f"Route calculated at {state['last_updated']}",
-            f"{metrics['distance']} km",
-            f"{metrics['time']} min",
-            f"{metrics['congestion']}%",
-            f"{metrics['risk']}%",
-            f"{metrics['fuel_l']} L / {metrics['energy_kwh']} kWh",
-            state["last_report"],
-            fig_map,
-            state["last_comparison_df"],
-            fig_cong,
-            fig_veh,
-            hist_df,
-            sensor_dataframe(G),
-            zip_path,
-        )
     except Exception as exc:
-        fig_map = draw_map(G, H, state["active_path"], map_mode=map_mode)
-        fig_cong, fig_veh, hist_df = build_analytics_charts(G, state["route_history"])
-        zip_path = build_zip_file(G, state["route_history"])
-        return (
-            state,
-            f"Error: {exc}",
-            "—",
-            "—",
-            "—",
-            "—",
-            "—",
-            state["last_report"],
-            fig_map,
-            state["last_comparison_df"],
-            fig_cong,
-            fig_veh,
-            hist_df,
-            sensor_dataframe(G),
-            zip_path,
+        st.error(str(exc))
+
+if st.session_state.last_metrics:
+    m_show = st.session_state.last_metrics
+    c1, c2, c3, c4, c5 = st.columns(5)
+    c1.metric("Distance", f"{m_show['distance']} km")
+    c2.metric("Est. Travel Time", f"{m_show['time']} min")
+    c3.metric("Avg. Congestion", f"{m_show['congestion']}%")
+    c4.metric("Avg. Risk", f"{m_show['risk']}%")
+    c5.metric(
+        "Est. Fuel / EV", f"{m_show['fuel_l']} L / {m_show['energy_kwh']} kWh"
+    )
+    st.markdown(st.session_state.last_report)
+
+H_current = active_graph(
+    strategy,
+    block_incidents,
+    low_quality,
+    custom_weights=custom_weights,
+    road_pref=road_pref,
+    drive_mode=drive_mode,
+    max_congestion_pct=max_congestion_pct,
+    max_risk_pct=max_risk_pct,
+)
+
+tab1, tab2, tab3, tab4, tab5 = st.tabs(
+    [
+        "🗺️ Route & Twin Map",
+        "📊 Analytics",
+        "📡 IoT Sensors",
+        "📏 Distance Audit",
+        "📁 Export",
+    ]
+)
+
+with tab1:
+    map_mode = st.radio(
+        "Map View", ["Schematic Network", "Geographic Map"], horizontal=True
+    )
+    if map_mode == "Schematic Network":
+        st.plotly_chart(
+            draw_schematic_map(H_current, st.session_state.active_path),
+            use_container_width=True,
+        )
+    else:
+        st.plotly_chart(
+            draw_geo_map(H_current, st.session_state.active_path),
+            use_container_width=True,
         )
 
+    if not st.session_state.last_comparison_df.empty:
+        st.subheader("Strategy Comparison (Origin → Destination)")
+        st.dataframe(st.session_state.last_comparison_df, use_container_width=True)
 
-def switch_map_only(state, map_mode, strategy, w_time, w_dist, w_cong, w_risk, road_pref, drive_mode, max_congestion_pct, max_risk_pct, block_incidents, low_quality):
-    if state is None:
-        state = create_initial_state()
-    G = state["graph"]
-    H = active_graph(
-        G,
-        strategy,
-        block_incidents,
-        low_quality,
-        custom_weights={"time": w_time, "distance": w_dist, "congestion": w_cong, "risk": w_risk},
-        road_pref=road_pref,
-        drive_mode=drive_mode,
-        max_congestion_pct=max_congestion_pct,
-        max_risk_pct=max_risk_pct,
+with tab2:
+    sensors_df = sensor_dataframe()
+    top_cong = sensors_df.sort_values("Congestion (%)", ascending=False).head(25)
+    top_veh = sensors_df.sort_values("Vehicle Count", ascending=False).head(25)
+
+    fig_cong = go.Figure(
+        go.Bar(
+            x=top_cong["Road"],
+            y=top_cong["Congestion (%)"],
+            marker_color="#42A5F5",
+        )
     )
-    return draw_map(G, H, state["active_path"], map_mode=map_mode)
-
-
-# ============================================================
-# GRADIO INTERFACE
-# ============================================================
-
-corrected_count = int((DISTANCE_AUDIT_DF["Status"] == "Corrected").sum())
-hour_choices = ["Live Clock"] + [str(h) for h in range(24)]
-
-with gr.Blocks(title="Smart Route Finder 7.0 — Durgapur Digital Twin") as demo:
-    app_state = gr.State(create_initial_state())
-
-    gr.Markdown(
-        f"# 🧭 Smart Route Finder 7.0 — Durgapur Digital Twin\n"
-        f"**{len(NODES)} Hubs • {len(ROADS)} Road Links ({corrected_count} distances auto-corrected) • "
-        f"AI Test R²: {MODEL_R2:.3f} (MAE: {MODEL_MAE:.3f})**"
+    fig_cong.update_layout(
+        title="Top 25 Most Congested Roads", template="plotly_dark", height=380
     )
-    status_box = gr.Markdown(f"Ready • IST: {now_ist()}")
+    st.plotly_chart(fig_cong, use_container_width=True)
 
-    with gr.Row():
-        with gr.Column(scale=1, min_width=320):
-            gr.Markdown("### 1. Origin, Stops & Algorithm")
-            source = gr.Dropdown(
-                SORTED_LOCATIONS, value="Benachity", label="Source"
-            )
-            destination = gr.Dropdown(
-                SORTED_LOCATIONS, value="City Center", label="Destination"
-            )
-            waypoints = gr.Dropdown(
-                SORTED_LOCATIONS,
-                multiselect=True,
-                value=[],
-                label="Optional Intermediate Stops",
-            )
-            algorithm = gr.Radio(
-                ["Dijkstra", "A*"], value="A*", label="Algorithm"
-            )
-            strategy = gr.Dropdown(
-                ["Balanced", "Fastest", "Shortest", "Safest", "Custom Weights"],
-                value="Balanced",
-                label="Optimization Strategy",
-            )
-
-            with gr.Accordion("Custom Priority Weights", open=False):
-                w_time = gr.Slider(0.0, 4.0, value=1.0, step=0.1, label="Time Weight")
-                w_dist = gr.Slider(0.0, 4.0, value=1.0, step=0.1, label="Distance Weight")
-                w_cong = gr.Slider(0.0, 4.0, value=1.3, step=0.1, label="Congestion Weight")
-                w_risk = gr.Slider(0.0, 4.0, value=1.1, step=0.1, label="Safety Risk Weight")
-
-            gr.Markdown("### 2. Vehicle, Road & Thresholds")
-            vehicle = gr.Dropdown(
-                list(VEHICLES.keys()), value="Car", label="Vehicle Type"
-            )
-            drive_mode = gr.Dropdown(
-                ["Standard", "Fuel Saver", "Eco / EV"],
-                value="Standard",
-                label="Drive / Energy Mode",
-            )
-            road_pref = gr.Dropdown(
-                ["Any Road", "Prefer Arterial/NH", "Prefer Local"],
-                value="Any Road",
-                label="Road Class Preference",
-            )
-            max_congestion_pct = gr.Slider(
-                20, 100, value=100, step=5, label="Max Allowed Congestion (%)"
-            )
-            max_risk_pct = gr.Slider(
-                10, 100, value=100, step=5, label="Max Allowed Risk (%)"
-            )
-
-            gr.Markdown("### 3. Environment & Closures")
-            weather = gr.Dropdown(
-                ["Clear", "Cloudy", "Rain", "Heavy Rain"],
-                value="Clear",
-                label="Weather",
-            )
-            hour_override = gr.Dropdown(
-                hour_choices,
-                value="Live Clock",
-                label="Hour of Day (Peak: 8–10, 17–20)",
-            )
-            incident_prob = gr.Slider(
-                0, 50, value=5, step=1, label="Incident Probability (%)"
-            )
-            traffic_mult = gr.Slider(
-                0.5, 2.0, value=1.0, step=0.1, label="Traffic Surge Multiplier"
-            )
-            block_incidents = gr.Checkbox(value=False, label="Block incident roads")
-            low_quality = gr.Checkbox(value=False, label="Low quality data mode")
-            closed_roads = gr.Dropdown(
-                ROAD_CHOICES,
-                multiselect=True,
-                value=[],
-                label="Manual Road Closures",
-            )
-
-            calc_btn = gr.Button("🚀 Calculate Best Route", variant="primary")
-            refresh_btn = gr.Button("📡 Refresh IoT Sensors")
-
-        with gr.Column(scale=3):
-            with gr.Row():
-                m_dist = gr.Textbox(label="Distance", value="—", interactive=False)
-                m_time = gr.Textbox(label="Est. Travel Time", value="—", interactive=False)
-                m_cong = gr.Textbox(label="Avg. Congestion", value="—", interactive=False)
-                m_risk = gr.Textbox(label="Avg. Risk", value="—", interactive=False)
-                m_fuel = gr.Textbox(label="Est. Fuel / EV", value="—", interactive=False)
-
-            report_md = gr.Markdown("Select parameters and click **Calculate Best Route** to begin.")
-
-            with gr.Tabs():
-                with gr.Tab("🗺️ Route & Twin Map"):
-                    map_mode = gr.Radio(
-                        ["Schematic Network", "Geographic Map"],
-                        value="Schematic Network",
-                        label="Map View",
-                    )
-                    init_state = create_initial_state()
-                    init_H = active_graph(init_state["graph"], "Balanced", False, False)
-                    map_plot = gr.Plot(
-                        value=draw_map(init_state["graph"], init_H, [], "Schematic Network")
-                    )
-                    gr.Markdown("### Strategy Comparison (Origin → Destination)")
-                    comp_df = gr.Dataframe(value=pd.DataFrame())
-
-                with gr.Tab("📊 Analytics"):
-                    init_cong, init_veh, init_hist = build_analytics_charts(
-                        init_state["graph"], []
-                    )
-                    cong_plot = gr.Plot(value=init_cong)
-                    veh_plot = gr.Plot(value=init_veh)
-                    gr.Markdown("### Session Route History")
-                    hist_table = gr.Dataframe(value=init_hist)
-
-                with gr.Tab("📡 IoT Sensors"):
-                    sensor_table = gr.Dataframe(value=sensor_dataframe(init_state["graph"]))
-
-                with gr.Tab("📏 Distance Audit"):
-                    gr.Dataframe(value=DISTANCE_AUDIT_DF)
-
-                with gr.Tab("📁 Export"):
-                    zip_download = gr.File(
-                        label="Download Smart_Route_Finder_Reports.zip",
-                        value=build_zip_file(init_state["graph"], []),
-                    )
-
-    all_inputs = [
-        app_state,
-        source,
-        destination,
-        waypoints,
-        algorithm,
-        strategy,
-        w_time,
-        w_dist,
-        w_cong,
-        w_risk,
-        vehicle,
-        drive_mode,
-        road_pref,
-        max_congestion_pct,
-        max_risk_pct,
-        weather,
-        hour_override,
-        incident_prob,
-        traffic_mult,
-        block_incidents,
-        low_quality,
-        closed_roads,
-        map_mode,
-    ]
-
-    all_outputs = [
-        app_state,
-        status_box,
-        m_dist,
-        m_time,
-        m_cong,
-        m_risk,
-        m_fuel,
-        report_md,
-        map_plot,
-        comp_df,
-        cong_plot,
-        veh_plot,
-        hist_table,
-        sensor_table,
-        zip_download,
-    ]
-
-    calc_btn.click(
-        fn=lambda *args: run_routing_action(*args, refresh_only=False),
-        inputs=all_inputs,
-        outputs=all_outputs,
+    fig_veh = go.Figure(
+        go.Bar(
+            x=top_veh["Road"],
+            y=top_veh["Vehicle Count"],
+            marker_color="#26A69A",
+        )
     )
-
-    refresh_btn.click(
-        fn=lambda *args: run_routing_action(*args, refresh_only=True),
-        inputs=all_inputs,
-        outputs=all_outputs,
+    fig_veh.update_layout(
+        title="Top 25 IoT Vehicle Sensor Counts", template="plotly_dark", height=380
     )
+    st.plotly_chart(fig_veh, use_container_width=True)
 
-    map_mode.change(
-        fn=switch_map_only,
-        inputs=[
-            app_state,
-            map_mode,
-            strategy,
-            w_time,
-            w_dist,
-            w_cong,
-            w_risk,
-            road_pref,
-            drive_mode,
-            max_congestion_pct,
-            max_risk_pct,
-            block_incidents,
-            low_quality,
-        ],
-        outputs=map_plot,
+    st.subheader("Session Route History")
+    st.dataframe(pd.DataFrame(st.session_state.route_history), use_container_width=True)
+
+with tab3:
+    st.subheader("Live Simulated IoT Road Telemetry")
+    st.dataframe(sensor_dataframe(), use_container_width=True)
+
+with tab4:
+    st.subheader("Haversine Distance Audit & Auto-Correction")
+    st.dataframe(DISTANCE_AUDIT_DF, use_container_width=True)
+
+with tab5:
+    st.subheader("Download Reports ZIP")
+    st.download_button(
+        label="📥 Download Smart_Route_Finder_Reports.zip",
+        data=build_zip_bytes(),
+        file_name="Smart_Route_Finder_Reports.zip",
+        mime="application/zip",
     )
-
-if __name__ == "__main__":
-    demo.launch()
