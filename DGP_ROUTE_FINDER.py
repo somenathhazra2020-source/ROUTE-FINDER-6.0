@@ -36,11 +36,11 @@ st.set_page_config(
 )
 
 # ============================================================
-# 1. 65 DURGAPUR HUBS & ARTERIAL ROAD NETWORK
+# 1. 85 DURGAPUR HUBS & ARTERIAL ROAD NETWORK
 # ============================================================
 
 NODES = {
-    # --- Central & Commercial Core ---
+  # --- Central & Commercial Core (10) ---
     "City Center": {"lat": 23.5450, "lon": 87.3450, "pos": (4.2, 4.8)},
     "Junction Mall": {"lat": 23.5435, "lon": 87.3495, "pos": (4.7, 4.6)},
     "Ambuja": {"lat": 23.5410, "lon": 87.3540, "pos": (5.2, 4.5)},
@@ -48,12 +48,16 @@ NODES = {
     "Gandhi More": {"lat": 23.5480, "lon": 87.3420, "pos": (3.9, 5.3)},
     "Purbachal": {"lat": 23.5505, "lon": 87.3485, "pos": (4.5, 5.7)},
     "Uday Nagar": {"lat": 23.5390, "lon": 87.3440, "pos": (4.1, 3.9)},
+    "Subhash Pally": {"lat": 23.5425, "lon": 87.3390, "pos": (3.6, 4.4)},
+    "Mahatma Gandhi More": {"lat": 23.5460, "lon": 87.3350, "pos": (3.2, 5.0)},
+    "Clock Tower": {"lat": 23.5442, "lon": 87.3472, "pos": (4.45, 4.72)},
 
-    # --- Bidhannagar, Fuljhore & North-East ---
+    # --- Bidhannagar, Fuljhore & North-East (16) ---
     "Sec-1 Bidhannagar": {"lat": 23.5515, "lon": 87.3580, "pos": (5.8, 5.5)},
     "Bidhannagar": {"lat": 23.5490, "lon": 87.3660, "pos": (6.5, 4.8)},
     "Sec-2 Bidhannagar": {"lat": 23.5465, "lon": 87.3740, "pos": (7.1, 4.2)},
     "Sec-2B Bidhannagar": {"lat": 23.5430, "lon": 87.3790, "pos": (7.6, 3.7)},
+    "Sec-3 Bidhannagar": {"lat": 23.5535, "lon": 87.3650, "pos": (6.4, 5.9)},
     "Prantika": {"lat": 23.5575, "lon": 87.3720, "pos": (7.4, 6.6)},
     "Fuljhore": {"lat": 23.5530, "lon": 87.3820, "pos": (8.2, 5.6)},
     "Fuljhore More": {"lat": 23.5555, "lon": 87.3880, "pos": (8.8, 6.1)},
@@ -62,8 +66,11 @@ NODES = {
     "Malandighi": {"lat": 23.5780, "lon": 87.4050, "pos": (10.8, 9.5)},
     "Arrah Kalinagar": {"lat": 23.5610, "lon": 87.3620, "pos": (6.2, 7.2)},
     "Shibpur": {"lat": 23.5710, "lon": 87.3750, "pos": (7.6, 8.6)},
+    "Jemua": {"lat": 23.5660, "lon": 87.3830, "pos": (8.4, 7.8)},
+    "Kharibari": {"lat": 23.5740, "lon": 87.3910, "pos": (9.2, 8.9)},
+    "BCET Campus": {"lat": 23.5510, "lon": 87.3775, "pos": (7.7, 5.2)},
 
-    # --- Muchipara, DPL & East NH-19 Corridor ---
+    # --- Muchipara, DPL & East NH-19 Corridor (13) ---
     "Muchipara": {"lat": 23.5350, "lon": 87.3760, "pos": (7.8, 2.2)},
     "Bidhan Pally": {"lat": 23.5385, "lon": 87.3710, "pos": (7.2, 2.8)},
     "DPL Township": {"lat": 23.5320, "lon": 87.3920, "pos": (9.4, 3.6)},
@@ -74,8 +81,11 @@ NODES = {
     "Rajbandh": {"lat": 23.5160, "lon": 87.4380, "pos": (13.0, 1.4)},
     "Kanksa More": {"lat": 23.5140, "lon": 87.4620, "pos": (14.6, 0.8)},
     "Panagarh Bazar": {"lat": 23.4550, "lon": 87.4680, "pos": (15.5, -2.5)},
+    "Panagarh More": {"lat": 23.4680, "lon": 87.4620, "pos": (15.1, -1.7)},
+    "Budbud Link": {"lat": 23.4380, "lon": 87.5350, "pos": (17.5, -4.2)},
+    "DPL Colony Gate": {"lat": 23.5345, "lon": 87.3860, "pos": (8.8, 3.3)},
 
-    # --- Station, Sagarbhanga & South Corridor ---
+    # --- Station, Sagarbhanga & South Corridor (11) ---
     "Sagarbhanga": {"lat": 23.5290, "lon": 87.3510, "pos": (4.8, 2.2)},
     "Shastri Nagar": {"lat": 23.5235, "lon": 87.3500, "pos": (4.7, 0.8)},
     "DGP Station": {"lat": 23.5190, "lon": 87.3580, "pos": (5.4, -0.5)},
@@ -84,8 +94,11 @@ NODES = {
     "Angadpur": {"lat": 23.5040, "lon": 87.3520, "pos": (4.9, -2.3)},
     "Durgapur Barrage": {"lat": 23.4770, "lon": 87.3036, "pos": (4.8, -3.8)},
     "Barjora Link": {"lat": 23.4620, "lon": 87.2950, "pos": (4.0, -5.0)},
+    "Tilak Road": {"lat": 23.5260, "lon": 87.3550, "pos": (5.1, 1.5)},
+    "Station Feeder More": {"lat": 23.5215, "lon": 87.3530, "pos": (4.95, 0.2)},
+    "Damodar Ghat": {"lat": 23.4850, "lon": 87.3120, "pos": (5.2, -3.2)},
 
-    # --- Steel Township (Zones, Sepco, Benachity) ---
+    # --- Steel Township (Zones, Sepco, Benachity) (16) ---
     "Sepco": {"lat": 23.5380, "lon": 87.3260, "pos": (2.2, 3.6)},
     "C-Zone": {"lat": 23.5250, "lon": 87.3340, "pos": (3.2, 1.4)},
     "C-Zone Market": {"lat": 23.5280, "lon": 87.3300, "pos": (2.8, 2.0)},
@@ -99,8 +112,11 @@ NODES = {
     "54 Feet Road": {"lat": 23.5515, "lon": 87.3250, "pos": (1.4, 5.4)},
     "Kaliganj": {"lat": 23.5550, "lon": 87.3330, "pos": (2.4, 6.0)},
     "Srinagar Pally": {"lat": 23.5535, "lon": 87.3120, "pos": (0.2, 5.8)},
+    "A-Zone Main Market": {"lat": 23.5220, "lon": 87.3180, "pos": (1.5, 1.1)},
+    "B-Zone More": {"lat": 23.5340, "lon": 87.2980, "pos": (-0.5, 3.1)},
+    "Benachity Bazar": {"lat": 23.5495, "lon": 87.3215, "pos": (1.05, 5.0)},
 
-    # --- North-West, NIT & Waria ---
+    # --- North-West, NIT & Waria (9) ---
     "Mamra": {"lat": 23.5560, "lon": 87.3020, "pos": (1.4, 6.8)},
     "Mamra Bazar": {"lat": 23.5585, "lon": 87.3060, "pos": (1.8, 7.2)},
     "Waria": {"lat": 23.5620, "lon": 87.3160, "pos": (2.6, 7.8)},
@@ -108,8 +124,10 @@ NODES = {
     "NIT Durgapur": {"lat": 23.5480, "lon": 87.2910, "pos": (-0.6, 5.6)},
     "CMERI Colony": {"lat": 23.5445, "lon": 87.2950, "pos": (-0.3, 4.9)},
     "Dhandabag": {"lat": 23.5540, "lon": 87.2850, "pos": (-1.4, 6.5)},
+    "Recol Colony": {"lat": 23.5515, "lon": 87.2965, "pos": (-0.1, 6.1)},
+    "Ukhra Link": {"lat": 23.5680, "lon": 87.2780, "pos": (-2.2, 8.2)},
 
-    # --- Industrial Belt & West NH-19 Corridor ---
+    # --- Industrial Belt & West NH-19 Corridor (9) ---
     "Bhiringi": {"lat": 23.5365, "lon": 87.2870, "pos": (-1.8, 3.8)},
     "Bhiringi More": {"lat": 23.5395, "lon": 87.2895, "pos": (-1.5, 4.3)},
     "DSP Township": {"lat": 23.5160, "lon": 87.2840, "pos": (-1.6, 0.8)},
@@ -118,46 +136,74 @@ NODES = {
     "Coke Oven": {"lat": 23.5090, "lon": 87.2650, "pos": (-2.6, -1.1)},
     "Oyaria": {"lat": 23.5490, "lon": 87.2680, "pos": (-3.0, 5.2)},
     "Andal Airport": {"lat": 23.5615, "lon": 87.2420, "pos": (-4.5, 6.2)},
+    "Andal More": {"lat": 23.5550, "lon": 87.2550, "pos": (-3.7, 5.7)},
 }
 
 ROADS = [
+  # Central Core (15)
     ("City Center", "Junction Mall", 0.8),
     ("City Center", "Ambuja", 1.5),
     ("City Center", "Recol Park", 0.9),
     ("City Center", "Gandhi More", 1.1),
     ("City Center", "Uday Nagar", 1.0),
+    ("City Center", "Subhash Pally", 0.9),
+    ("City Center", "Clock Tower", 0.4),
     ("City Center", "Sepco", 2.7),
     ("Junction Mall", "Ambuja", 0.9),
     ("Junction Mall", "Uday Nagar", 1.1),
+    ("Junction Mall", "Clock Tower", 0.5),
     ("Recol Park", "Purbachal", 1.0),
     ("Recol Park", "Sec-1 Bidhannagar", 1.2),
     ("Gandhi More", "Purbachal", 1.1),
+    ("Gandhi More", "Mahatma Gandhi More", 1.0),
     ("Gandhi More", "Kaliganj", 1.6),
     ("Gandhi More", "54 Feet Road", 1.9),
+    ("Subhash Pally", "Mahatma Gandhi More", 0.8),
+    ("Subhash Pally", "Uday Nagar", 0.9),
     ("Uday Nagar", "Sagarbhanga", 1.7),
+
+    # Bidhannagar & North-East (24)
     ("Sec-1 Bidhannagar", "Bidhannagar", 1.1),
+    ("Sec-1 Bidhannagar", "Sec-3 Bidhannagar", 0.9),
     ("Sec-1 Bidhannagar", "Prantika", 1.9),
     ("Sec-1 Bidhannagar", "Arrah Kalinagar", 1.8),
+    ("Sec-3 Bidhannagar", "Bidhannagar", 0.8),
+    ("Sec-3 Bidhannagar", "Prantika", 1.1),
+    ("Sec-3 Bidhannagar", "Arrah Kalinagar", 1.4),
     ("Ambuja", "Bidhannagar", 1.8),
     ("Ambuja", "Sagarbhanga", 1.6),
     ("Bidhannagar", "Sec-2 Bidhannagar", 1.8),
     ("Bidhannagar", "Prantika", 1.6),
     ("Bidhannagar", "Fuljhore", 2.1),
+    ("Bidhannagar", "BCET Campus", 1.3),
     ("Bidhannagar", "Bidhan Pally", 1.7),
     ("Sec-2 Bidhannagar", "Sec-2B Bidhannagar", 1.1),
     ("Sec-2 Bidhannagar", "Muchipara", 2.1),
     ("Sec-2B Bidhannagar", "Muchipara", 1.5),
+    ("Sec-2B Bidhannagar", "DPL Colony Gate", 1.6),
     ("Prantika", "Fuljhore", 1.4),
     ("Prantika", "Arrah Kalinagar", 1.7),
+    ("Fuljhore", "BCET Campus", 0.7),
     ("Fuljhore", "Fuljhore More", 0.9),
     ("Fuljhore", "DPL Township", 2.6),
     ("Fuljhore More", "DTPS", 2.1),
     ("Fuljhore More", "IQ City", 1.4),
+    ("Fuljhore More", "Jemua", 1.6),
     ("IQ City", "Sovapur", 1.5),
+    ("IQ City", "Jemua", 1.1),
     ("Sovapur", "Malandighi", 2.4),
+    ("Sovapur", "Kharibari", 1.4),
     ("Arrah Kalinagar", "Shibpur", 2.1),
     ("Shibpur", "Sovapur", 2.6),
+    ("Shibpur", "Jemua", 1.2),
+    ("Jemua", "Kharibari", 1.5),
+    ("Kharibari", "Malandighi", 1.8),
+
+    # Muchipara, DPL & East NH-19 (17)
     ("Bidhan Pally", "Muchipara", 1.2),
+    ("Bidhan Pally", "DPL Colony Gate", 1.9),
+    ("DPL Colony Gate", "Muchipara", 1.4),
+    ("DPL Colony Gate", "DPL Township", 1.1),
     ("Muchipara", "DPL Township", 2.5),
     ("Muchipara", "Bamunara", 2.8),
     ("Muchipara", "DGP Station", 2.9),
@@ -170,49 +216,78 @@ ROADS = [
     ("Banskopa", "Rajbandh", 3.1),
     ("Gopalpur", "Rajbandh", 2.4),
     ("Rajbandh", "Kanksa More", 2.8),
-    ("Kanksa More", "Panagarh Bazar", 7.2),
+    ("Kanksa More", "Panagarh More", 6.2),
+    ("Panagarh More", "Panagarh Bazar", 1.6),
+    ("Panagarh More", "Budbud Link", 8.5),
+
+    # Station, Sagarbhanga & South (14)
+    ("Sagarbhanga", "Tilak Road", 0.8),
     ("Sagarbhanga", "Shastri Nagar", 1.7),
     ("Sagarbhanga", "C-Zone Market", 2.1),
+    ("Tilak Road", "Station Feeder More", 1.4),
+    ("Shastri Nagar", "Station Feeder More", 0.7),
     ("Shastri Nagar", "DGP Station", 1.3),
+    ("Station Feeder More", "DGP Station", 0.9),
     ("DGP Station", "Station Bazar", 0.8),
     ("DGP Station", "C-Zone", 3.4),
     ("Station Bazar", "Gopalmath", 2.1),
     ("Station Bazar", "Angadpur", 1.9),
-    ("Angadpur", "Durgapur Barrage", 5.4),
+    ("Angadpur", "Damodar Ghat", 3.6),
+    ("Damodar Ghat", "Durgapur Barrage", 1.8),
     ("Durgapur Barrage", "Barjora Link", 2.6),
+
+    # Steel Township & Benachity (23)
+    ("Mahatma Gandhi More", "Sepco", 1.4),
+    ("Mahatma Gandhi More", "Benachity", 2.2),
     ("Sepco", "C-Zone Market", 1.6),
     ("Sepco", "Edison Road", 1.4),
     ("Sepco", "Bhattacharjee More", 1.6),
     ("Sepco", "54 Feet Road", 1.8),
     ("C-Zone Market", "C-Zone", 1.0),
+    ("C-Zone", "A-Zone Main Market", 2.1),
     ("C-Zone", "A-Zone", 2.8),
     ("Edison Road", "Chandidas Market", 1.2),
     ("Edison Road", "Anand Vihar", 1.5),
     ("A-Zone", "Chandidas Market", 0.9),
+    ("A-Zone", "A-Zone Main Market", 0.8),
+    ("A-Zone Main Market", "Alloy Steels Plant", 1.7),
     ("A-Zone", "B-Zone", 2.2),
     ("A-Zone", "Alloy Steels Plant", 2.1),
     ("Chandidas Market", "Bhattacharjee More", 2.2),
     ("B-Zone", "Anand Vihar", 1.1),
+    ("B-Zone", "B-Zone More", 0.7),
     ("B-Zone", "Bhiringi", 2.0),
     ("B-Zone", "DSP Township", 2.6),
     ("Anand Vihar", "Bhattacharjee More", 1.3),
     ("Bhattacharjee More", "Benachity", 1.2),
+    ("Benachity", "Benachity Bazar", 0.4),
     ("Benachity", "54 Feet Road", 1.1),
     ("Benachity", "Srinagar Pally", 1.2),
     ("Benachity", "CMERI Colony", 2.6),
+    ("Benachity Bazar", "54 Feet Road", 0.8),
     ("54 Feet Road", "Kaliganj", 1.3),
     ("Kaliganj", "Waria", 2.3),
     ("Srinagar Pally", "Mamra", 1.4),
+
+    # North-West, NIT & Waria (13)
     ("Mamra", "Mamra Bazar", 0.8),
+    ("Mamra", "Recol Colony", 1.2),
     ("Mamra", "NIT Durgapur", 2.2),
     ("Mamra", "Dhandabag", 1.9),
     ("Mamra Bazar", "Waria", 1.5),
     ("Waria", "Waria Station", 1.1),
+    ("Recol Colony", "NIT Durgapur", 1.0),
     ("NIT Durgapur", "CMERI Colony", 0.9),
     ("NIT Durgapur", "Dhandabag", 1.3),
     ("NIT Durgapur", "Bhiringi More", 1.5),
     ("CMERI Colony", "Bhiringi More", 1.2),
     ("Dhandabag", "Oyaria", 2.2),
+    ("Dhandabag", "Ukhra Link", 2.5),
+    ("Ukhra Link", "Andal More", 3.4),
+
+    # Industrial Belt & West NH-19 (12)
+    ("B-Zone More", "Bhiringi", 1.4),
+    ("B-Zone More", "Bhiringi More", 1.5),
     ("Bhiringi More", "Bhiringi", 0.8),
     ("Bhiringi More", "Oyaria", 2.4),
     ("Bhiringi", "DSP Township", 2.9),
@@ -221,7 +296,8 @@ ROADS = [
     ("DSP Township", "Coke Oven", 2.3),
     ("Alloy Steels Plant", "Durgapur Steel Plant", 3.0),
     ("Durgapur Steel Plant", "Coke Oven", 1.5),
-    ("Oyaria", "Andal Airport", 3.6),
+    ("Oyaria", "Andal More", 1.8),
+    ("Andal More", "Andal Airport", 2.1),
 ]
 
 ROAD_CHOICES = [f"{u} — {v}" for u, v, _ in ROADS]
